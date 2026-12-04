@@ -8,7 +8,7 @@ name: Hourly GDELT Refresh (Polars)
 # budget-safe cadence.
 on:
   schedule:
-    - cron: '0 * * * *'
+    - cron: '23 * * * *'   # off the :00 rush, github was dropping most top-of-hour runs
   workflow_dispatch:
     inputs:
       batches:
