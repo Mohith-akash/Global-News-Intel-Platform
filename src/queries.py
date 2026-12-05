@@ -15,14 +15,23 @@ stable between refreshes.
 import datetime
 import streamlit as st
 
-from src.database import safe_query_batch, retry_cache_race
+from src.database import safe_query, safe_query_batch, retry_cache_race
 from src.utils import get_dates
 
 
 @retry_cache_race
+@st.cache_data(ttl=900, show_spinner=False)
+def _data_version(t):
+    """Row count, re-read every 15 min. It keys the bundle cache, so a new ingest
+    shows up within 15 min instead of waiting out the bundle's 4h TTL."""
+    df = safe_query(f"SELECT COUNT(*) AS n FROM {t}")
+    return int(df.iloc[0]['n']) if not df.empty else None
+
+
+@retry_cache_race
 @st.cache_data(ttl=14400)
-def _dashboard_bundle(t):
-    """Every dashboard query, one worker call. Cached 4h."""
+def _dashboard_bundle(t, version):
+    """Every dashboard query, one worker call. Cached until the row count changes (max 4h)."""
     dates = get_dates()
     three_days = (datetime.datetime.now() - datetime.timedelta(days=3)).strftime('%Y%m%d')
 
@@ -115,7 +124,7 @@ def _dashboard_bundle(t):
 
 
 def get_metrics(t):
-    b = _dashboard_bundle(t)
+    b = _dashboard_bundle(t, _data_version(t))
     total_df, weekly, hs = b['total'], b['weekly'], b['hotspot']
     total = None
     if not total_df.empty and total_df.iloc[0]['total']:
@@ -131,7 +140,7 @@ def get_metrics(t):
 
 def _section(name):
     def get(t):
-        return _dashboard_bundle(t)[name]
+        return _dashboard_bundle(t, _data_version(t))[name]
     get.__name__ = f"get_{name}"
     return get
 

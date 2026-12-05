@@ -31,7 +31,7 @@ def render_metrics(t):
         ("Last 7 days", fmt(m['recent']), "Events from the past week"),
         ("High impact", fmt(m['critical']), "Impact beyond ±6 this week"),
         ("Top country", hot if len(hot) <= 15 else hot[:15] + "…", "Most events this week"),
-        ("Data as of", fetched.strftime("%H:%M UTC"), fetched.strftime("%d %b") + ", cached up to 4 h"),
+        ("Data as of", fetched.strftime("%H:%M UTC"), fetched.strftime("%d %b") + ", new data within 15 min"),
     ])
 
 
