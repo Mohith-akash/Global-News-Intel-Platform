@@ -1,0 +1,35 @@
+name: Ingest Ticker
+
+# GitHub cron only delivers 1-3 of the 24 hourly ingest runs a day (Dec 2026),
+# so this starts the ingest itself once an hour. Each ticker run dispatches the
+# ingest 5 times an hour apart, then dispatches the next ticker (dispatches made
+# with GITHUB_TOKEN do start new runs). The cron below only restarts the chain
+# if it ever breaks; the concurrency group keeps a single ticker alive.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 */4 * * *'
+
+concurrency:
+  group: ingest-ticker
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - name: Dispatch the ingest hourly, then hand over to the next ticker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for i in 1 2 3 4 5; do
+            gh workflow run gdelt_ingest.yml --ref master || echo "dispatch $i failed"
+            sleep 3600
+          done
+          gh workflow run ingest_ticker.yml --ref master
